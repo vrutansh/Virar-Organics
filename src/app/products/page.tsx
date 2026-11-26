@@ -1,0 +1,1 @@
+import{ProductList}from"@/components/store/product-list";export default function Products(){return <main className="container section"><h1>Our organic range</h1><p>Prices include applicable taxes. Delivery is free for this assignment.</p><ProductList/></main>}

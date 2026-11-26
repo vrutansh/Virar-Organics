@@ -1,0 +1,1 @@
+"use client";export default function ErrorPage({reset}:{reset:()=>void}){return <main className="container section"><div className="error">Something went wrong.</div><button className="btn" onClick={reset}>Try again</button></main>}

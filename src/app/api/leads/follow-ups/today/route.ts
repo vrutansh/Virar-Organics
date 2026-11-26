@@ -1,0 +1,2 @@
+import { requireUser } from "@/lib/auth";import { db } from "@/lib/db";import { errorResponse } from "@/lib/errors";import { todayUtcRange } from "@/lib/time";
+export const dynamic="force-dynamic";export async function GET(){try{await requireUser(["ADMIN","SALES_EXECUTIVE"]);const r=todayUtcRange();return Response.json(await db.lead.findMany({where:{followUpAt:{gte:r.start,lte:r.end},status:{in:["NEW","CONTACTED"]}},orderBy:{followUpAt:"asc"}}))}catch(e){return errorResponse(e)}}

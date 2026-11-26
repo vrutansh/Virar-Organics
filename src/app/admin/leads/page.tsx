@@ -1,0 +1,1 @@
+import{requireUser}from"@/lib/auth";import{db}from"@/lib/db";import{LeadAdmin}from"@/components/admin/lead-admin";export default async function Leads(){await requireUser(["ADMIN","SALES_EXECUTIVE"]);const l=await db.lead.findMany({include:{notes:{include:{author:{select:{name:true}}},orderBy:{createdAt:"desc"}}},orderBy:{createdAt:"desc"}});return <LeadAdmin initial={l}/>}

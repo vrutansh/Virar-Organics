@@ -1,0 +1,71 @@
+# Virar Organics
+
+A single, deployment-ready Next.js application for an organic food storefront, administration, inventory-safe ordering, Razorpay TEST payments, and a compact sales CRM. It replaces WhatsApp ordering and spreadsheet follow-ups while addressing overselling stock and losing enquiries.
+
+## Stack and architecture
+
+Next.js 16 App Router, React 19, strict TypeScript, Tailwind CSS, PostgreSQL/Neon, Prisma 6, Zod, JWT HTTP-only cookies, bcryptjs, Razorpay, and Vitest. Browser pages call Route Handlers; small services own order, payment, and dashboard rules. Prisma uses Neon’s pooled URL at runtime and direct URL for migrations. Users own orders and authored lead notes; categories contain products; orders contain immutable item snapshots and one payment; payment events record idempotent deliveries; leads contain notes and follow-up dates. Products are soft-deleted.
+
+## Local setup
+
+Prerequisites: Node 24 (Node 22 is also supported), npm, and an isolated PostgreSQL database.
+
+```bash
+npm install
+copy .env.example .env
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Set every non-empty value in `.env.example`. Use the Neon pooler for `DATABASE_URL` and non-pooler for `DIRECT_URL`. `JWT_SECRET` needs at least 32 random characters. The explicit, non-destructive seed uses upserts and never resets a database. Razorpay values may remain blank for COD-only development and produce a clear online-payment error.
+
+Scripts: `dev`, `build`, `start`, `lint`, `typecheck`, `test`, `test:integration`, `db:generate`, `db:migrate`, `db:deploy`, and `db:seed`.
+
+## Authentication and permissions
+
+The JWT cookie is HTTP-only, SameSite=Lax, Secure in production, and lasts seven days. Mutation routes reject cross-origin cookie requests. CUSTOMER can shop, checkout, see only their orders, and enquire. ADMIN has products, orders, leads, and metrics. SALES_EXECUTIVE is restricted to leads, notes, and follow-ups. The database role is checked on every request; UI visibility is not authorization.
+
+## Inventory correctness
+
+Checkout aggregates duplicate product IDs, sorts IDs, and starts one PostgreSQL transaction. For each item Prisma issues a conditional atomic decrement (`stock >= quantity`) and checks the affected row count. The transaction also creates the order, immutable snapshots, and payment. Any unavailable item throws HTTP 409 and rolls everything back. Stock is reserved for pending online orders and never deducted at capture.
+
+Cancellation atomically claims an eligible PENDING/PAID order only when `stockRestoredAt` is null, then restores every item in the same transaction. Concurrent/repeated callers cannot claim twice. Paid cancellation and late capture become `REFUND_REQUIRED`; refunds are manual and out of scope.
+
+## Razorpay TEST reliability
+
+After local reservation, the backend creates a Razorpay order without holding a DB transaction and persists its unique ID. The browser only opens Checkout—it is not authoritative. `POST /api/webhooks/razorpay` reads the original body, verifies HMAC-SHA256 with timing-safe comparison, validates captured/INR/amount/order, and processes payment, order, and event atomically. Gateway event and payment IDs are unique. Replays are idempotent, shipped/delivered orders are not regressed, and cancelled orders remain cancelled with refund reconciliation.
+
+Administrators manually cancel abandoned reservations. Automated expiry would need scheduled infrastructure and is a documented production improvement.
+
+## Metrics and assumptions
+
+Orders today uses the Asia/Kolkata calendar day. Monthly revenue sums captured payments on non-cancelled orders, excluding unpaid COD. New leads counts current NEW status. Product prices include tax; delivery is ₹0. PENDING and PAID orders can be cancelled; shipped/delivered cannot.
+
+## Testing
+
+`npm test` runs unit and database suites. Real concurrency/payment suites run only with `TEST_DATABASE_URL`; use a disposable, migrated database because tests clear test tables:
+
+```bash
+set TEST_DATABASE_URL=postgresql://...
+set TEST_DIRECT_URL=postgresql://...
+npm run db:deploy
+npm run test:integration
+```
+
+Tests cover 20 purchases for one unit, no negative stock, multi-item rollback, once-only cancellation, capture without browser callback, mismatches, concurrent replay, and delayed capture after cancellation. See [manual testing](docs/MANUAL_TESTING.md). Credential-dependent results are not claimed until actually run.
+
+## Vercel + Neon deployment
+
+1. Push to GitHub and create Neon PostgreSQL.
+2. Set the direct production URL locally and run `npm run db:deploy`; do not use `db push`.
+3. Import into one Vercel project; add `.env.example` values (pooler runtime, direct migrations).
+4. Deploy. Build generates Prisma Client but does not migrate or query live data.
+5. Explicitly run `npm run db:seed` once with demo variables.
+6. Configure Razorpay TEST webhook `https://YOUR_DOMAIN/api/webhooks/razorpay`, event `payment.captured`, and matching secret.
+7. Verify login, COD, a TEST payment, webhook logs, cancellation, CRM, roles, and metrics.
+
+Do not auto-run migrations on every preview. No deployment is claimed because Vercel, Neon, and Razorpay access was not supplied. Add verified URLs after deployment.
+
+See the [implementation plan](docs/IMPLEMENTATION_PLAN.md), [assignment answers](docs/assignment-answers.md), and [demo walkthrough](docs/DEMO_WALKTHROUGH.md).

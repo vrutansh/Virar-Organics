@@ -1,0 +1,1 @@
+"use client";import{useCart}from"./cart-context";export function AddProduct({product}:{product:{productId:string;name:string;pricePaise:number;stock:number;imageUrl:string}}){const{add}=useCart();return <button className="btn" disabled={!product.stock} onClick={()=>add(product)}>Add to cart</button>}

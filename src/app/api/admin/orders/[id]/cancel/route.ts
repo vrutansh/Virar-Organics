@@ -1,0 +1,2 @@
+import { requireUser } from "@/lib/auth";import { cancelOrder } from "@/services/orders";import { errorResponse } from "@/lib/errors";import { assertSameOrigin } from "@/lib/security";import { z } from "zod";
+export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){try{assertSameOrigin(req);await requireUser(["ADMIN"]);const {reason}=z.object({reason:z.string().min(3).max(300)}).parse(await req.json());return Response.json(await cancelOrder((await params).id,reason))}catch(e){return errorResponse(e)}}

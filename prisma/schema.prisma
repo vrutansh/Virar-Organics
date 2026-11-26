@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+  SALES_EXECUTIVE
+}
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+enum LeadStatus {
+  NEW
+  CONTACTED
+  CONVERTED
+  LOST
+}
+enum PaymentMethod {
+  ONLINE
+  COD
+}
+enum PaymentStatus {
+  PENDING
+  CAPTURED
+  FAILED
+  REFUND_REQUIRED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         Role       @default(CUSTOMER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  orders       Order[]
+  leadNotes    LeadNote[]
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  products  Product[]
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  description String
+  pricePaise  Int
+  stock       Int
+  imageUrl    String
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  deletedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+
+  @@index([categoryId, deletedAt])
+  @@index([name])
+}
+
+model Order {
+  id                    String        @id @default(cuid())
+  orderNumber           String        @unique
+  userId                String
+  user                  User          @relation(fields: [userId], references: [id])
+  status                OrderStatus   @default(PENDING)
+  paymentMethod         PaymentMethod
+  totalPaise            Int
+  customerName          String
+  phone                 String
+  address               String
+  city                  String
+  state                 String
+  pinCode               String
+  checkoutRequestId     String        @unique
+  stockRestoredAt       DateTime?
+  cancellationReason    String?
+  cancelledAt           DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  items                 OrderItem[]
+  payment               Payment?
+  paymentEvents         PaymentEvent[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id                String   @id @default(cuid())
+  orderId           String
+  order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId         String?
+  product           Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName       String
+  unitPricePaise    Int
+  quantity          Int
+  lineTotalPaise    Int
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Payment {
+  id                  String        @id @default(cuid())
+  orderId             String        @unique
+  order               Order         @relation(fields: [orderId], references: [id])
+  method              PaymentMethod
+  status              PaymentStatus @default(PENDING)
+  amountPaise         Int
+  currency            String        @default("INR")
+  gatewayOrderId      String?       @unique
+  gatewayPaymentId    String?       @unique
+  capturedAt          DateTime?
+  reconciliationNote  String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}
+
+model PaymentEvent {
+  id                String   @id @default(cuid())
+  gatewayEventId    String   @unique
+  orderId           String?
+  order             Order?   @relation(fields: [orderId], references: [id])
+  eventType          String
+  gatewayPaymentId  String?
+  payload            Json
+  processedAt        DateTime @default(now())
+
+  @@index([orderId])
+}
+
+model Lead {
+  id           String      @id @default(cuid())
+  name         String
+  phone        String
+  email        String
+  product      String
+  quantity     Int
+  message      String
+  status       LeadStatus  @default(NEW)
+  followUpAt   DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  notes        LeadNote[]
+
+  @@index([status, createdAt])
+  @@index([followUpAt, status])
+}
+
+model LeadNote {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([leadId, createdAt])
+}
+

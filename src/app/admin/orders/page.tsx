@@ -1,0 +1,1 @@
+import{requireUser}from"@/lib/auth";import{db}from"@/lib/db";import{OrderAdmin}from"@/components/admin/order-admin";export default async function OrdersAdmin(){await requireUser(["ADMIN"]);const o=await db.order.findMany({include:{user:{select:{name:true}},payment:true,items:true},orderBy:{createdAt:"desc"}});return <OrderAdmin initial={o}/>}
