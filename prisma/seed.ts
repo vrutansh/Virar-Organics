@@ -31,7 +31,7 @@ async function main() {
       name,
       pricePaise,
       description: `Naturally grown ${name.toLowerCase()} sourced from trusted Indian farms. Carefully packed for freshness and everyday cooking.`,
-      imageUrl: `/images/products/${slug}.webp`,
+      imageUrl: `/images/products/${slug}-pack.webp`,
       categoryId: categoryIds[category],
       deletedAt: null,
     };

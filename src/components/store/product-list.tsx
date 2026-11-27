@@ -6,10 +6,10 @@ import { ProductImage } from "./product-image";
 
 type Product = { id: string; name: string; slug: string; description: string; pricePaise: number; stock: number; imageUrl: string; category: { name: string; slug: string } };
 
-export function ProductList() {
+export function ProductList({ limit, initialCategory = "" }: { limit?: number; initialCategory?: string }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(initialCategory);
   const [categories, setCategories] = useState<{ name: string; slug: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -50,11 +50,11 @@ export function ProductList() {
     {loading && !products.length && <div className="card" role="status">Loading products…</div>}
     {loading && products.length > 0 && <p className="badge" role="status">Updating results…</p>}
     {!loading && error && <div className="error"><p>{error}</p><button className="btn" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div>}
-    {!error && products.length > 0 && <div className="grid">{products.map((product) => <article className="card" key={product.id}>
-      <Link href={`/products/${product.slug}`}><ProductImage className="product-img" src={product.imageUrl} alt={product.name} /><span className="badge" style={{ marginTop: 12 }}>{product.category.name}</span><h2>{product.name}</h2></Link>
-      <p>{product.description.slice(0, 100)}</p><p className="price">₹{(product.pricePaise / 100).toFixed(2)}</p>
-      <p>{product.stock ? `${product.stock} available` : "Out of stock"}</p>
-      <button className="btn" disabled={!product.stock} onClick={() => add({ productId: product.id, name: product.name, pricePaise: product.pricePaise, stock: product.stock, imageUrl: product.imageUrl })}>Add to cart</button>
+    {!error && products.length > 0 && <div className="product-grid">{products.slice(0, limit).map((product) => <article className={`product-card ${!product.stock ? "sold-out" : ""}`} key={product.id}>
+      <Link className="product-visual" href={`/products/${product.slug}`}><ProductImage className="product-img" src={product.imageUrl} alt={product.name} />{!product.stock && <span className="stock-overlay">Currently unavailable</span>}</Link>
+      <div className="product-card-body"><span className="category-label">{product.category.name}</span><Link href={`/products/${product.slug}`}><h2>{product.name}</h2></Link>
+      <div className="product-meta"><p className="price">₹{(product.pricePaise / 100).toFixed(2)}</p><span>{product.stock ? `${product.stock} in stock` : "Out of stock"}</span></div>
+      <button className="btn product-add" disabled={!product.stock} onClick={() => add({ productId: product.id, name: product.name, pricePaise: product.pricePaise, stock: product.stock, imageUrl: product.imageUrl })}>{product.stock ? "Add to basket" : "Unavailable"}</button></div>
     </article>)}</div>}
     {!loading && !error && !products.length && <div className="card"><p>No products match this search.</p></div>}
   </>;

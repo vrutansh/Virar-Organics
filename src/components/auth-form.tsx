@@ -23,13 +23,13 @@ export function AuthForm({ mode, nextPath = "" }: { mode: "login" | "register"; 
   }
 
   const alternate = mode === "login" ? `/register${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ""}` : `/login${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ""}`;
-  return <form className="card stack" onSubmit={submit} style={{ maxWidth: 460, margin: "auto" }}>
-    <h1>{mode === "login" ? "Sign in to your account" : "Create account"}</h1>
+  return <form className="auth-card stack" onSubmit={submit}>
+    <p className="eyebrow">{mode === "login" ? "Welcome back" : "Join the pantry"}</p><h1>{mode === "login" ? "Sign in to your account" : "Create account"}</h1>
     {error && <p className="error">{error}</p>}
     {mode === "register" && <label className="label">Name<input className="input" name="name" required minLength={2} /></label>}
     <label className="label">Email<input className="input" name="email" type="email" required /></label>
     <label className="label">Password<input className="input" name="password" type="password" required minLength={mode === "register" ? 8 : 1} /></label>
-    <button className="btn" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Login" : "Register"}</button>
+    <button className="btn" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</button>
     <p>{mode === "login" ? "New here?" : "Already registered?"} <Link href={alternate}>{mode === "login" ? "Create an account" : "Login"}</Link></p>
   </form>;
 }
