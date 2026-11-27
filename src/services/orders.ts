@@ -38,7 +38,7 @@ export async function createOrder(userId: string, raw: unknown) {
 }
 
 const transitions: Record<OrderStatus, OrderStatus[]> = {
-  PENDING: ["PAID", "CANCELLED"], PAID: ["SHIPPED", "CANCELLED"], SHIPPED: ["DELIVERED"], DELIVERED: [], CANCELLED: [],
+  PENDING: ["PAID", "SHIPPED", "CANCELLED"], PAID: ["SHIPPED", "CANCELLED"], SHIPPED: ["DELIVERED"], DELIVERED: [], CANCELLED: [],
 };
 export async function changeOrderStatus(orderId: string, next: OrderStatus) {
   return db.$transaction(async (tx) => {
@@ -46,6 +46,7 @@ export async function changeOrderStatus(orderId: string, next: OrderStatus) {
     if (!order) throw new AppError("Order not found", 404, "NOT_FOUND");
     if (!transitions[order.status].includes(next)) throw new AppError(`Cannot change ${order.status} to ${next}`, 409, "INVALID_TRANSITION");
     if (next === "PAID") throw new AppError("Only verified payment processing can mark an order paid", 409, "INVALID_TRANSITION");
+    if (order.paymentMethod === PaymentMethod.ONLINE && order.status === "PENDING" && next === "SHIPPED") throw new AppError("Online orders must have verified payment before shipping", 409, "INVALID_TRANSITION");
     if (next === "DELIVERED" && order.paymentMethod === PaymentMethod.COD) {
       await tx.payment.update({ where: { orderId }, data: { status: "CAPTURED", capturedAt: new Date() } });
     }

@@ -19,15 +19,27 @@ export async function processCapturedPayment(p: CapturedPayment) {
       if (old) return { duplicate: true };
       const payment = await tx.payment.findUnique({ where: { gatewayOrderId: p.gatewayOrderId }, include: { order: true } });
       if (!payment || payment.amountPaise !== p.amount) throw new AppError("Gateway order or amount does not match", 400, "PAYMENT_MISMATCH");
-      if (payment.gatewayPaymentId && payment.gatewayPaymentId !== p.gatewayPaymentId) throw new AppError("Payment already has a different gateway payment ID", 409, "PAYMENT_CONFLICT");
+      if (payment.gatewayPaymentId === p.gatewayPaymentId) return { duplicate: true };
+      if (payment.gatewayPaymentId) throw new AppError("Payment already has a different gateway payment ID", 409, "PAYMENT_CONFLICT");
       const cancelled = payment.order.status === "CANCELLED";
-      await tx.payment.update({ where: { id: payment.id }, data: { gatewayPaymentId: p.gatewayPaymentId, capturedAt: payment.capturedAt ?? new Date(), status: cancelled ? "REFUND_REQUIRED" : "CAPTURED", reconciliationNote: cancelled ? "Captured after cancellation; manual refund required." : null } });
+      const claimed = await tx.payment.updateMany({ where: { id: payment.id, status: "PENDING", gatewayPaymentId: null }, data: { gatewayPaymentId: p.gatewayPaymentId, capturedAt: new Date(), status: cancelled ? "REFUND_REQUIRED" : "CAPTURED", reconciliationNote: cancelled ? "Captured after cancellation; manual refund required." : null } });
+      if (claimed.count === 0) {
+        const current = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
+        if (current.gatewayPaymentId === p.gatewayPaymentId) return { duplicate: true };
+        throw new AppError("Payment was processed concurrently with different gateway data", 409, "PAYMENT_CONFLICT");
+      }
       await tx.paymentEvent.create({ data: { gatewayEventId: p.eventId, eventType: p.eventType, gatewayPaymentId: p.gatewayPaymentId, orderId: payment.orderId, payload: p.payload } });
       if (!cancelled && payment.order.status === "PENDING") await tx.order.update({ where: { id: payment.orderId }, data: { status: "PAID" } });
       return { duplicate: false };
     });
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { duplicate: true };
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      const [event, payment] = await Promise.all([
+        db.paymentEvent.findUnique({ where: { gatewayEventId: p.eventId } }),
+        db.payment.findUnique({ where: { gatewayPaymentId: p.gatewayPaymentId } }),
+      ]);
+      if (event || payment) return { duplicate: true };
+    }
     throw e;
   }
 }

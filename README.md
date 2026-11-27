@@ -12,7 +12,7 @@ Prerequisites: Node 24 (Node 22 is also supported), npm, and an isolated Postgre
 
 ```bash
 npm install
-copy .env.example .env
+Copy-Item .env.example .env
 npm run db:generate
 npm run db:migrate
 npm run db:seed
@@ -21,7 +21,20 @@ npm run dev
 
 Set every non-empty value in `.env.example`. Use the Neon pooler for `DATABASE_URL` and non-pooler for `DIRECT_URL`. `JWT_SECRET` needs at least 32 random characters. The explicit, non-destructive seed uses upserts and never resets a database. Razorpay values may remain blank for COD-only development and produce a clear online-payment error.
 
-Scripts: `dev`, `build`, `start`, `lint`, `typecheck`, `test`, `test:integration`, `db:generate`, `db:migrate`, `db:deploy`, and `db:seed`.
+For Neon, copy the pooled connection string into `DATABASE_URL` and the direct connection string into `DIRECT_URL`. Keep `sslmode=require`. Next.js, Prisma CLI, the seed script, and the seed verification script all load the root `.env`; never commit it.
+
+Scripts: `dev`, `build`, `start`, `lint`, `typecheck`, `test`, `test:integration`, `db:generate`, `db:migrate`, `db:deploy`, `db:status`, `db:seed`, and `db:verify-seed`.
+
+After supplying `.env`, initialize and verify without resetting data:
+
+```powershell
+npm run db:generate
+npm run db:status
+npm run db:deploy
+npm run db:seed
+npm run db:verify-seed
+npm run dev
+```
 
 ## Authentication and permissions
 
