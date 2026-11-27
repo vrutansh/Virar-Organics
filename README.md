@@ -54,6 +54,16 @@ After local reservation, the backend creates a Razorpay order without holding a 
 
 Administrators manually cancel abandoned reservations. Automated expiry would need scheduled infrastructure and is a documented production improvement.
 
+### Configure TEST mode
+
+1. In the Razorpay Dashboard, switch to **Test Mode** and generate a Test Key ID and Key Secret.
+2. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and a separately chosen `RAZORPAY_WEBHOOK_SECRET` in `.env` and in the Vercel project. Never prefix the secret values with `NEXT_PUBLIC_`.
+3. After deployment, create a Test Mode webhook for `https://YOUR_DOMAIN/api/webhooks/razorpay`, subscribe to `payment.captured`, and enter exactly the same webhook secret.
+4. Use the Razorpay webhook delivery log to send a test delivery and confirm a 2xx response. The endpoint validates the signature against the untouched raw body and deduplicates `x-razorpay-event-id`.
+5. To test independently of the browser callback, complete a Test Mode payment, close the browser checkout immediately, and confirm that the `payment.captured` delivery changes the local payment/order to CAPTURED/PAID.
+
+Online checkout is rejected before local order creation when the three variables are incomplete, so missing gateway configuration never reserves stock and never affects COD. The browser success callback is signature-verified server-side, but only the independently verified capture webhook marks an order paid.
+
 ## Metrics and assumptions
 
 Orders today uses the Asia/Kolkata calendar day. Monthly revenue sums captured payments on non-cancelled orders, excluding unpaid COD. New leads counts current NEW status. Product prices include tax; delivery is ₹0. PENDING and PAID orders can be cancelled; shipped/delivered cannot.

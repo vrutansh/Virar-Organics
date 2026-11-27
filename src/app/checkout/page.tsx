@@ -3,7 +3,7 @@ import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/store/cart-context";
 
-declare global { interface Window { Razorpay: new(options: Record<string, unknown>) => { open: () => void } } }
+declare global { interface Window { Razorpay: new(options: Record<string, unknown>) => { open: () => void; on: (event: string, callback: (response: { error?: { description?: string } }) => void) => void } } }
 
 export default function Checkout() {
   const { items, total, clear } = useCart();
@@ -19,7 +19,21 @@ export default function Checkout() {
     if (!response.ok) throw new Error(gateway.error);
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => new window.Razorpay({ key: gateway.keyId, amount: gateway.amount, currency: "INR", order_id: gateway.gatewayOrderId, name: "Virar Organics", handler: () => { clear(); router.push("/orders"); router.refresh(); } }).open();
+    script.onerror = () => setError("Razorpay Checkout could not load. Your order remains reserved; retry payment from checkout or contact support.");
+    script.onload = () => {
+      const checkout = new window.Razorpay({
+        key: gateway.keyId, amount: gateway.amount, currency: "INR", order_id: gateway.gatewayOrderId, name: "Virar Organics",
+        modal: { ondismiss: () => setError("Payment window closed. No payment success has been assumed; your pending order is visible in My Orders.") },
+        handler: async (payment: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          const verified = await fetch("/api/payments/razorpay/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: order.id, ...payment }) });
+          const result = await verified.json();
+          if (!verified.ok) return setError(result.error ?? "Payment response could not be verified");
+          clear(); router.push("/orders"); router.refresh();
+        },
+      });
+      checkout.on("payment.failed", (response) => setError(response.error?.description ?? "Payment failed. You can retry without creating another order."));
+      checkout.open();
+    };
     document.body.appendChild(script);
   }
 

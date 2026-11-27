@@ -4,6 +4,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { Role } from "@prisma/client";
 import { db } from "./db";
 import { AppError } from "./errors";
+import { cache } from "react";
 
 const COOKIE = "virar_session";
 const key = () => {
@@ -17,14 +18,14 @@ export async function createSession(userId: string) {
   (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 604800 });
 }
 export async function clearSession() { (await cookies()).delete(COOKIE); }
-export async function currentUser() {
+export const currentUser = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key());
     return await db.user.findUnique({ where: { id: String(payload.userId) }, select: { id: true, name: true, email: true, role: true } });
   } catch { return null; }
-}
+});
 export async function requireUser(roles?: Role[]) {
   const user = await currentUser();
   if (!user) throw new AppError("Authentication required", 401, "UNAUTHENTICATED");

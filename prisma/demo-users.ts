@@ -28,7 +28,7 @@ export async function syncDemoUsers(db: PrismaClient) {
       where: { email: user.email },
       update: { name: user.name, role: user.role, passwordHash },
       create: { name: user.name, email: user.email, role: user.role, passwordHash },
-      select: { email: true, role: true },
+      select: { id: true, name: true, email: true, role: true },
     }));
   }
   return results;
