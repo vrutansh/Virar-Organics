@@ -1,29 +1,12 @@
 import "dotenv/config";
-import { PrismaClient, Role, LeadStatus, OrderStatus, PaymentMethod, PaymentStatus } from "@prisma/client";
-import bcrypt from "bcryptjs";
+import { PrismaClient, LeadStatus, OrderStatus, PaymentMethod, PaymentStatus } from "@prisma/client";
 import { DateTime } from "luxon";
+import { syncDemoUsers } from "./demo-users";
 
 const db = new PrismaClient();
 
-function required(name: string) {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is required for explicit seeding`);
-  return value;
-}
-
-async function upsertDemoUser(email: string, password: string, name: string, role: Role) {
-  const passwordHash = await bcrypt.hash(password, 12);
-  return db.user.upsert({
-    where: { email },
-    update: { name, role, passwordHash },
-    create: { email, name, role, passwordHash },
-  });
-}
-
 async function main() {
-  const admin = await upsertDemoUser(required("DEMO_ADMIN_EMAIL"), required("DEMO_ADMIN_PASSWORD"), "Demo Admin", Role.ADMIN);
-  const sales = await upsertDemoUser(required("DEMO_SALES_EMAIL"), required("DEMO_SALES_PASSWORD"), "Demo Sales", Role.SALES_EXECUTIVE);
-  const customer = await upsertDemoUser(required("DEMO_CUSTOMER_EMAIL"), required("DEMO_CUSTOMER_PASSWORD"), "Demo Customer", Role.CUSTOMER);
+  const [admin, sales, customer] = await syncDemoUsers(db);
 
   const categories = await Promise.all([
     ["Grains", "grains"], ["Spices", "spices"], ["Oils", "oils"], ["Sweeteners", "sweeteners"],

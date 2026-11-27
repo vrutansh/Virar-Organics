@@ -14,6 +14,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "db:sync-demo-users": "tsx prisma/sync-demo-users.ts",
     "db:status": "prisma migrate status",
     "db:verify-seed": "tsx prisma/verify-seed.ts"
   },

@@ -23,7 +23,9 @@ Set every non-empty value in `.env.example`. Use the Neon pooler for `DATABASE_U
 
 For Neon, copy the pooled connection string into `DATABASE_URL` and the direct connection string into `DIRECT_URL`. Keep `sslmode=require`. Next.js, Prisma CLI, the seed script, and the seed verification script all load the root `.env`; never commit it.
 
-Scripts: `dev`, `build`, `start`, `lint`, `typecheck`, `test`, `test:integration`, `db:generate`, `db:migrate`, `db:deploy`, `db:status`, `db:seed`, and `db:verify-seed`.
+Scripts: `dev`, `build`, `start`, `lint`, `typecheck`, `test`, `test:integration`, `db:generate`, `db:migrate`, `db:deploy`, `db:status`, `db:seed`, `db:sync-demo-users`, and `db:verify-seed`.
+
+If only the designated demo credentials or roles need synchronization, run `npm run db:sync-demo-users`. This command reads the three `DEMO_*` account pairs from the root `.env`, normalizes their email addresses, updates only those exact accounts, and verifies their bcrypt hashes without touching products, stock, orders, customers, or leads.
 
 After supplying `.env`, initialize and verify without resetting data:
 
