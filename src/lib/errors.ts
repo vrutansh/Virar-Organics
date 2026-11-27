@@ -6,7 +6,7 @@ export class AppError extends Error {
 }
 export const errorResponse = (error: unknown) => {
   if (error instanceof AppError) return Response.json({ error: error.message, code: error.code }, { status: error.status });
-  if (error instanceof ZodError) return Response.json({ error: "Please check the submitted fields", code: "VALIDATION_ERROR", details: error.issues }, { status: 400 });
+  if (error instanceof ZodError) return Response.json({ error: error.issues[0]?.message ?? "Please check the submitted fields", code: "VALIDATION_ERROR", details: error.issues }, { status: 400 });
   if (error instanceof Prisma.PrismaClientInitializationError) {
     console.error("Database initialization failed", error.errorCode ?? "unknown");
     return Response.json({ error: "The store database is temporarily unavailable. Check the server database configuration.", code: "DATABASE_UNAVAILABLE" }, { status: 503 });

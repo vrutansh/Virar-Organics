@@ -31,7 +31,7 @@ export async function processCapturedPayment(p: CapturedPayment) {
       await tx.paymentEvent.create({ data: { gatewayEventId: p.eventId, eventType: p.eventType, gatewayPaymentId: p.gatewayPaymentId, orderId: payment.orderId, payload: p.payload } });
       if (!cancelled && payment.order.status === "PENDING") await tx.order.update({ where: { id: payment.orderId }, data: { status: "PAID" } });
       return { duplicate: false };
-    });
+    }, { maxWait: 10_000, timeout: 20_000 });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       const [event, payment] = await Promise.all([

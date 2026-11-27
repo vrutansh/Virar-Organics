@@ -26,7 +26,7 @@ export async function createOrder(userId: string, raw: unknown) {
           payment: { create: { method: input.paymentMethod, amountPaise: totalPaise, status: "PENDING" } } },
         include: { items: true, payment: true },
       });
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, maxWait: 10_000, timeout: 20_000 });
   } catch (e) {
     if (e instanceof AppError) throw e;
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -51,7 +51,7 @@ export async function changeOrderStatus(orderId: string, next: OrderStatus) {
       await tx.payment.update({ where: { orderId }, data: { status: "CAPTURED", capturedAt: new Date() } });
     }
     return tx.order.update({ where: { id: orderId }, data: { status: next } });
-  });
+  }, { maxWait: 10_000, timeout: 20_000 });
 }
 
 export async function cancelOrder(orderId: string, reason: string) {
@@ -68,6 +68,6 @@ export async function cancelOrder(orderId: string, reason: string) {
     const payment = await tx.payment.findUnique({ where: { orderId } });
     if (payment?.status === "CAPTURED") await tx.payment.update({ where: { orderId }, data: { status: "REFUND_REQUIRED", reconciliationNote: "Order cancelled after collection; manual refund required." } });
     return tx.order.findUniqueOrThrow({ where: { id: orderId } });
-  });
+  }, { maxWait: 10_000, timeout: 20_000 });
 }
 

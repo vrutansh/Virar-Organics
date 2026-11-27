@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useCart } from "./cart-context";
+import { ProductImage } from "./product-image";
 
 type Product = { id: string; name: string; slug: string; description: string; pricePaise: number; stock: number; imageUrl: string; category: { name: string; slug: string } };
 
@@ -35,7 +36,7 @@ export function ProductList() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const timer = setTimeout(() => loadProducts(controller.signal), 200);
+    const timer = setTimeout(() => loadProducts(controller.signal), 300);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [loadProducts, attempt]);
 
@@ -46,10 +47,11 @@ export function ProductList() {
         <option value="">All categories</option>{categories.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
       </select>
     </div>
-    {loading && <div className="card" role="status">Loading products…</div>}
+    {loading && !products.length && <div className="card" role="status">Loading products…</div>}
+    {loading && products.length > 0 && <p className="badge" role="status">Updating results…</p>}
     {!loading && error && <div className="error"><p>{error}</p><button className="btn" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div>}
-    {!loading && !error && <div className="grid">{products.map((product) => <article className="card" key={product.id}>
-      <Link href={`/products/${product.slug}`}><img className="product-img" src={product.imageUrl} alt={product.name} /><span className="badge" style={{ marginTop: 12 }}>{product.category.name}</span><h2>{product.name}</h2></Link>
+    {!error && products.length > 0 && <div className="grid">{products.map((product) => <article className="card" key={product.id}>
+      <Link href={`/products/${product.slug}`}><ProductImage className="product-img" src={product.imageUrl} alt={product.name} /><span className="badge" style={{ marginTop: 12 }}>{product.category.name}</span><h2>{product.name}</h2></Link>
       <p>{product.description.slice(0, 100)}</p><p className="price">₹{(product.pricePaise / 100).toFixed(2)}</p>
       <p>{product.stock ? `${product.stock} available` : "Out of stock"}</p>
       <button className="btn" disabled={!product.stock} onClick={() => add({ productId: product.id, name: product.name, pricePaise: product.pricePaise, stock: product.stock, imageUrl: product.imageUrl })}>Add to cart</button>

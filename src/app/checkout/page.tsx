@@ -1,1 +1,55 @@
-"use client";import{FormEvent,useRef,useState}from"react";import{useCart}from"@/components/store/cart-context";import{useRouter}from"next/navigation";declare global{interface Window{Razorpay:new(o:Record<string,unknown>)=>{open:()=>void}}}export default function Checkout(){const{items,total,clear}=useCart(),[error,setError]=useState(""),[busy,setBusy]=useState(false),requestId=useRef(crypto.randomUUID()),router=useRouter();async function pay(data:{id:string;payment:{method:string}}){if(data.payment.method==="COD"){clear();router.push("/orders");router.refresh();return}const rr=await fetch("/api/payments/razorpay/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({orderId:data.id})}),g=await rr.json();if(!rr.ok)throw Error(g.error);const s=document.createElement("script");s.src="https://checkout.razorpay.com/v1/checkout.js";s.onload=()=>new window.Razorpay({key:g.keyId,amount:g.amount,currency:"INR",order_id:g.gatewayOrderId,name:"Virar Organics",handler:()=>{clear();router.push("/orders");router.refresh()}}).open();document.body.appendChild(s)}async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");try{const f=new FormData(e.currentTarget),body={...Object.fromEntries(f),requestId:requestId.current,items:items.map(x=>({productId:x.productId,quantity:x.quantity}))};const r=await fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}),d=await r.json();if(r.status===401){router.push("/login?next=%2Fcheckout");return}if(!r.ok)throw Error(d.error);await pay(d)}catch(e){setError(e instanceof Error?e.message:"Checkout failed")}finally{setBusy(false)}}if(!items.length)return <main className="container section"><p>Your cart is empty.</p></main>;return <main className="container section"><form className="card stack" onSubmit={submit} style={{maxWidth:650,margin:"auto"}}><h1>Delivery & payment</h1><p>Estimated cart total: <strong>₹{(total/100).toFixed(2)}</strong>. The server recalculates it before accepting the order.</p>{error&&<p className="error">{error}</p>}<label className="label">Name<input className="input" name="customerName" required/></label><label className="label">Phone<input className="input" name="phone" inputMode="numeric" pattern="[6-9][0-9]{9}" required/></label><label className="label">Address<textarea className="input" name="address" required minLength={8}/></label><div className="grid"><label className="label">City<input className="input" name="city" required/></label><label className="label">State<input className="input" name="state" required/></label><label className="label">PIN code<input className="input" name="pinCode" pattern="[0-9]{6}" required/></label></div><label className="label">Payment<select className="input" name="paymentMethod"><option value="COD">Cash on Delivery</option><option value="ONLINE">Razorpay TEST</option></select></label><button className="btn" disabled={busy}>{busy?"Creating order…":"Place order"}</button></form></main>}
+"use client";
+import { FormEvent, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCart } from "@/components/store/cart-context";
+
+declare global { interface Window { Razorpay: new(options: Record<string, unknown>) => { open: () => void } } }
+
+export default function Checkout() {
+  const { items, total, clear } = useCart();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const requestId = useRef(crypto.randomUUID());
+  const router = useRouter();
+
+  async function openPayment(order: { id: string; payment: { method: string } }) {
+    if (order.payment.method === "COD") { clear(); router.push("/orders"); router.refresh(); return; }
+    const response = await fetch("/api/payments/razorpay/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: order.id }) });
+    const gateway = await response.json();
+    if (!response.ok) throw new Error(gateway.error);
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => new window.Razorpay({ key: gateway.keyId, amount: gateway.amount, currency: "INR", order_id: gateway.gatewayOrderId, name: "Virar Organics", handler: () => { clear(); router.push("/orders"); router.refresh(); } }).open();
+    document.body.appendChild(script);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const form = new FormData(event.currentTarget);
+      const body = { ...Object.fromEntries(form), requestId: requestId.current, items: items.map((item) => ({ productId: item.productId, quantity: item.quantity })) };
+      const response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const data = await response.json();
+      if (response.status === 401) { router.push("/login?next=%2Fcheckout"); return; }
+      if (!response.ok) throw new Error(data.error);
+      await openPayment(data);
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Checkout failed"); }
+    finally { setBusy(false); }
+  }
+
+  if (!items.length) return <main className="container section"><p>Your cart is empty.</p></main>;
+  return <main className="container section"><form className="card stack" onSubmit={submit} style={{ maxWidth: 650, margin: "auto" }} noValidate>
+    <h1>Delivery & payment</h1><p>Estimated cart total: <strong>₹{(total / 100).toFixed(2)}</strong>. The server recalculates it before accepting the order.</p>
+    {error && <p className="error" role="alert">{error}</p>}
+    <label className="label">Name<input className="input" name="customerName" autoComplete="name" required minLength={2} /></label>
+    <label className="label">Phone<input className="input" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="9876543210" required /><small>Enter a 10-digit Indian mobile number, with or without +91.</small></label>
+    <label className="label">Address<textarea className="input" name="address" autoComplete="street-address" required minLength={8} /></label>
+    <div className="grid">
+      <label className="label">City<input className="input" name="city" autoComplete="address-level2" required /></label>
+      <label className="label">State<input className="input" name="state" autoComplete="address-level1" required /></label>
+      <label className="label">PIN code<input className="input" name="pinCode" inputMode="numeric" autoComplete="postal-code" placeholder="401303" minLength={6} maxLength={6} required /><small>Enter a valid six-digit Indian PIN code.</small></label>
+    </div>
+    <label className="label">Payment<select className="input" name="paymentMethod"><option value="COD">Cash on Delivery</option><option value="ONLINE">Razorpay TEST</option></select></label>
+    <button className="btn" disabled={busy}>{busy ? "Creating order…" : "Place order"}</button>
+  </form></main>;
+}
