@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./workspace.css";
 import { CartProvider } from "@/components/store/cart-context";
 import { Header } from "@/components/store/header";
 import { currentUser } from "@/lib/auth";

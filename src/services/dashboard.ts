@@ -10,3 +10,12 @@ export async function dashboardMetrics() {
   `;
   return { ordersToday: Number(metrics.ordersToday), revenuePaise: Number(metrics.revenuePaise), newLeads: Number(metrics.newLeads) };
 }
+export async function dashboardSummary() {
+  const range = todayUtcRange();
+  const [metrics, recentOrders, followUps] = await Promise.all([
+    dashboardMetrics(),
+    db.order.findMany({ take: 5, orderBy: { createdAt: "desc" }, select: { id: true, orderNumber: true, status: true, totalPaise: true, customerName: true } }),
+    db.lead.findMany({ take: 5, where: { followUpAt: { gte: range.start, lte: range.end }, status: { in: ["NEW", "CONTACTED"] } }, orderBy: { followUpAt: "asc" }, select: { id: true, name: true, product: true, status: true, followUpAt: true } }),
+  ]);
+  return { ...metrics, recentOrders, followUps };
+}

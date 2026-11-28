@@ -6,6 +6,19 @@ A single, deployment-ready Next.js application for an organic food storefront, a
 
 Next.js 16 App Router, React 19, strict TypeScript, Tailwind CSS, PostgreSQL/Neon, Prisma 6, Zod, JWT HTTP-only cookies, bcryptjs, Razorpay, and Vitest. Browser pages call Route Handlers; small services own order, payment, and dashboard rules. Prisma uses Neon’s pooled URL at runtime and direct URL for migrations. Users own orders and authored lead notes; categories contain products; orders contain immutable item snapshots and one payment; payment events record idempotent deliveries; leads contain notes and follow-up dates. Products are soft-deleted.
 
+```mermaid
+flowchart LR
+  Browser[Next.js customer/admin UI] --> Routes[App Router + Route Handlers]
+  Routes --> Auth[JWT session and role checks]
+  Routes --> Services[Order, payment and dashboard services]
+  Services --> DB[(PostgreSQL via Prisma)]
+  Browser --> Razorpay[Razorpay Test Checkout]
+  Razorpay --> Verify[Signed checkout verification]
+  Razorpay --> Webhook[Signed payment.captured webhook]
+  Verify --> Services
+  Webhook --> Services
+```
+
 ## Local setup
 
 Prerequisites: Node 24 (Node 22 is also supported), npm, and an isolated PostgreSQL database.
@@ -20,6 +33,8 @@ npm run dev
 ```
 
 Set every non-empty value in `.env.example`. Use the Neon pooler for `DATABASE_URL` and non-pooler for `DIRECT_URL`. `JWT_SECRET` needs at least 32 random characters. The explicit, non-destructive seed uses upserts and never resets a database. Razorpay values may remain blank for COD-only development and produce a clear online-payment error.
+
+Required variable names are `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and the three `DEMO_ADMIN_*`, `DEMO_SALES_*`, and `DEMO_CUSTOMER_*` email/password pairs shown with placeholders in `.env.example`. Tests additionally accept `TEST_DATABASE_URL` and `TEST_DIRECT_URL` for an isolated database or schema.
 
 For Neon, copy the pooled connection string into `DATABASE_URL` and the direct connection string into `DIRECT_URL`. Keep `sslmode=require`. Next.js, Prisma CLI, the seed script, and the seed verification script all load the root `.env`; never commit it.
 
@@ -62,7 +77,7 @@ Administrators manually cancel abandoned reservations. Automated expiry would ne
 4. Use the Razorpay webhook delivery log to send a test delivery and confirm a 2xx response. The endpoint validates the signature against the untouched raw body and deduplicates `x-razorpay-event-id`.
 5. To test independently of the browser callback, complete a Test Mode payment, close the browser checkout immediately, and confirm that the `payment.captured` delivery changes the local payment/order to CAPTURED/PAID.
 
-Online checkout is rejected before local order creation when the three variables are incomplete, so missing gateway configuration never reserves stock and never affects COD. The browser success callback is signature-verified server-side, but only the independently verified capture webhook marks an order paid.
+Online checkout is rejected before local order creation when the three variables are incomplete, so missing gateway configuration never reserves stock and never affects COD. The browser callback verifies its signature, fetches the provider payment, validates ownership, provider order ID, amount, currency and captured state, then invokes the same atomic reconciliation service as the webhook. This makes localhost Test Mode usable without weakening webhook-based browser-independent reconciliation.
 
 ## Metrics and assumptions
 
@@ -79,7 +94,9 @@ npm run db:deploy
 npm run test:integration
 ```
 
-Tests cover 20 purchases for one unit, no negative stock, multi-item rollback, once-only cancellation, capture without browser callback, mismatches, concurrent replay, and delayed capture after cancellation. See [manual testing](docs/MANUAL_TESTING.md). Credential-dependent results are not claimed until actually run.
+Tests cover two simultaneous customers competing for one unit, no negative stock, multi-item rollback, once-only cancellation, capture without browser callback, mismatches, concurrent replay, and delayed capture after cancellation. See [manual testing](docs/MANUAL_TESTING.md). Credential-dependent results are not claimed until actually run.
+
+Audit result on November 28, 2026: 11 unit assertions passed. Real PostgreSQL assertions passed in isolated schema `audit_20261128` for two simultaneous customers competing for one item, multi-item rollback, concurrent/repeated cancellation, concurrent payment reconciliation, amount mismatch rejection, and capture after cancellation. A real Razorpay Test Checkout payment was provider-verified and reconciled through the shared service. A real public webhook delivery has not been observed and is not claimed.
 
 ## Vercel + Neon deployment
 

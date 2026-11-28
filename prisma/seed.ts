@@ -2,6 +2,7 @@ import "dotenv/config";
 import { PrismaClient, LeadStatus, OrderStatus, PaymentMethod, PaymentStatus } from "@prisma/client";
 import { DateTime } from "luxon";
 import { syncDemoUsers } from "./demo-users";
+import { SEEDED_PRODUCT_IMAGES } from "../src/lib/product-images";
 
 const db = new PrismaClient();
 
@@ -31,7 +32,7 @@ async function main() {
       name,
       pricePaise,
       description: `Naturally grown ${name.toLowerCase()} sourced from trusted Indian farms. Carefully packed for freshness and everyday cooking.`,
-      imageUrl: `/images/products/${slug}-pack.webp`,
+      imageUrl: SEEDED_PRODUCT_IMAGES[slug],
       categoryId: categoryIds[category],
       deletedAt: null,
     };

@@ -1,1 +1,9 @@
-import Link from"next/link";import{requireUser}from"@/lib/auth";import{redirect}from"next/navigation";export const dynamic="force-dynamic";export default async function AdminLayout({children}:{children:React.ReactNode}){let u;try{u=await requireUser(["ADMIN","SALES_EXECUTIVE"])}catch{redirect("/login")}if(u.role==="SALES_EXECUTIVE")return <div className="admin-shell"><aside className="sidebar"><strong>Sales workspace</strong><Link href="/admin/leads">Leads</Link><Link href="/admin/leads/follow-ups">Today</Link></aside><main className="admin-main">{children}</main></div>;return <div className="admin-shell"><aside className="sidebar"><strong>Admin workspace</strong><Link href="/admin">Dashboard</Link><Link href="/admin/products">Products</Link><Link href="/admin/orders">Orders</Link><Link href="/admin/leads">Leads</Link></aside><main className="admin-main">{children}</main></div>}
+import { requireUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { WorkspaceSidebar } from "@/components/admin/workspace-sidebar";
+export const dynamic = "force-dynamic";
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  let user;
+  try { user = await requireUser(["ADMIN", "SALES_EXECUTIVE"]); } catch { redirect("/login"); }
+  return <div className="admin-shell"><WorkspaceSidebar role={user.role === "ADMIN" ? "ADMIN" : "SALES_EXECUTIVE"} /><main className="admin-main">{children}</main></div>;
+}

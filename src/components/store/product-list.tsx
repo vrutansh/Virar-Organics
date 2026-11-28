@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useCart } from "./cart-context";
 import { ProductImage } from "./product-image";
+import { AddToCartButton } from "./add-to-cart-button";
 
 type Product = { id: string; name: string; slug: string; description: string; pricePaise: number; stock: number; imageUrl: string; category: { name: string; slug: string } };
 
@@ -14,7 +14,6 @@ export function ProductList({ limit, initialCategory = "" }: { limit?: number; i
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const { add } = useCart();
 
   const loadProducts = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -54,7 +53,7 @@ export function ProductList({ limit, initialCategory = "" }: { limit?: number; i
       <Link className="product-visual" href={`/products/${product.slug}`}><ProductImage className="product-img" src={product.imageUrl} alt={product.name} />{!product.stock && <span className="stock-overlay">Currently unavailable</span>}</Link>
       <div className="product-card-body"><span className="category-label">{product.category.name}</span><Link href={`/products/${product.slug}`}><h2>{product.name}</h2></Link>
       <div className="product-meta"><p className="price">₹{(product.pricePaise / 100).toFixed(2)}</p><span>{product.stock ? `${product.stock} in stock` : "Out of stock"}</span></div>
-      <button className="btn product-add" disabled={!product.stock} onClick={() => add({ productId: product.id, name: product.name, pricePaise: product.pricePaise, stock: product.stock, imageUrl: product.imageUrl })}>{product.stock ? "Add to basket" : "Unavailable"}</button></div>
+      <AddToCartButton product={{ productId: product.id, name: product.name, pricePaise: product.pricePaise, stock: product.stock, imageUrl: product.imageUrl }} /></div>
     </article>)}</div>}
     {!loading && !error && !products.length && <div className="card"><p>No products match this search.</p></div>}
   </>;

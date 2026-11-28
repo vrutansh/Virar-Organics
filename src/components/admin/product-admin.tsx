@@ -1,54 +1,21 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { ProductImage } from "@/components/store/product-image";
+import { ProductImageInput } from "./product-image-input";
+import { WorkspaceConfirmationModal } from "./workspace-confirmation-modal";
 type Category = { id: string; name: string };
 type Product = { id: string; name: string; slug: string; description: string; pricePaise: number; stock: number; imageUrl: string; deletedAt: Date | null; categoryId: string; category: { name: string } };
 
+function ProductForm({ product, categories, onClose, onSaved }: { product: Product | null; categories: Category[]; onClose: () => void; onSaved: (product: Product) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null); const [saving, setSaving] = useState(false); const [error, setError] = useState("");
+  useEffect(() => { const node = dialog.current; const scrollY = window.scrollY; node?.showModal(); document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = ""; node?.close(); window.scrollTo(0, scrollY); }; }, []);
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (saving) return; setSaving(true); setError(""); const values = new FormData(event.currentTarget); const body = { name: values.get("name"), slug: values.get("slug"), description: values.get("description"), pricePaise: Math.round(Number(values.get("price")) * 100), stock: Number(values.get("stock")), imageUrl: values.get("imageUrl"), categoryId: values.get("categoryId") }; try { const response = await fetch(product ? `/api/products/${product.id}` : "/api/products", { method: product ? "PATCH" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const data = await response.json(); if (!response.ok) throw new Error(data.error ?? "Could not save product"); onSaved({ ...product, ...data, category: data.category ?? { name: categories.find((item) => item.id === body.categoryId)?.name ?? "" } } as Product); onClose(); } catch (caught) { setError(caught instanceof Error ? caught.message : "Could not save product"); } finally { setSaving(false); } }
+  return <dialog ref={dialog} className="modal" onCancel={onClose} onClick={(event) => { if (event.target === dialog.current) onClose(); }} aria-labelledby="product-form-title"><form className="modal-panel stack" onSubmit={submit} onClick={(event) => event.stopPropagation()}><div className="modal-heading"><div><p className="eyebrow">Product catalogue</p><h2 id="product-form-title">{product ? "Edit product" : "Add product"}</h2></div><button type="button" className="icon-button" aria-label="Close" onClick={onClose}>×</button></div>{error && <div className="error" role="alert">{error}</div>}<div className="form-grid"><label className="label">Product name<input autoFocus className="input" name="name" defaultValue={product?.name} minLength={2} maxLength={120} required /></label><label className="label">Slug<input className="input" name="slug" defaultValue={product?.slug} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required /></label><label className="label">Category<select className="input" name="categoryId" defaultValue={product?.categoryId ?? categories[0]?.id}>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="label">Price (₹)<input className="input" name="price" type="number" step=".01" min="0" defaultValue={product ? product.pricePaise / 100 : ""} required /></label><label className="label">Stock quantity<input className="input" name="stock" type="number" min="0" step="1" defaultValue={product?.stock ?? ""} required /></label><ProductImageInput initialValue={product?.imageUrl} /></div><label className="label">Description<textarea className="input" name="description" defaultValue={product?.description} minLength={10} maxLength={2000} required /></label><div className="modal-actions"><button type="button" className="btn tertiary" onClick={onClose}>Cancel</button><button className="btn" disabled={saving}>{saving ? "Saving…" : product ? "Save Changes" : "Add Product"}</button></div></form></dialog>;
+}
+
 export function ProductAdmin({ initial, categories }: { initial: Product[]; categories: Category[] }) {
-  const [products, setProducts] = useState(initial);
-  const [message, setMessage] = useState("");
-
-  async function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const values = new FormData(form);
-    const body = { ...Object.fromEntries(values), pricePaise: Math.round(Number(values.get("price")) * 100), stock: Number(values.get("stock")) };
-    delete (body as Record<string, unknown>).price;
-    const response = await fetch("/api/products", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const data = await response.json();
-    if (!response.ok) return setMessage(data.error);
-    setProducts([...products, data]); form.reset(); setMessage("Product added");
-  }
-
-  async function edit(product: Product) {
-    const name = prompt("Product name", product.name);
-    const description = prompt("Description", product.description);
-    const price = prompt("Price in rupees", String(product.pricePaise / 100));
-    const stock = prompt("Stock", String(product.stock));
-    const imageUrl = prompt("Image URL or local path", product.imageUrl);
-    const categoryId = prompt(`Category ID (${categories.map((item) => `${item.name}: ${item.id}`).join(", ")})`, product.categoryId);
-    if ([name, description, price, stock, imageUrl, categoryId].some((value) => value === null)) return;
-    const response = await fetch(`/api/products/${product.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, description, pricePaise: Math.round(Number(price) * 100), stock: Number(stock), imageUrl, categoryId }) });
-    const data = await response.json();
-    if (!response.ok) return setMessage(data.error);
-    const categoryName = categories.find((item) => item.id === categoryId)?.name ?? product.category.name;
-    setProducts(products.map((item) => item.id === product.id ? { ...item, ...data, category: { name: categoryName } } : item));
-    setMessage("Product updated");
-  }
-
-  async function remove(id: string) {
-    if (!confirm("Remove this product from the storefront?")) return;
-    const response = await fetch(`/api/products/${id}`, { method: "DELETE" });
-    const data = await response.json();
-    if (!response.ok) return setMessage(data.error);
-    setProducts(products.filter((item) => item.id !== id)); setMessage("Product removed");
-  }
-
-  return <><h1>Products</h1>{message && <p className={message.includes("added") || message.includes("updated") || message.includes("removed") ? "success" : "error"}>{message}</p>}
-    <form className="card stack" onSubmit={add}><h2>Add product</h2><div className="grid">
-      <input className="input" name="name" placeholder="Name" required /><input className="input" name="slug" placeholder="slug" required />
-      <input className="input" name="price" type="number" step=".01" min="0" placeholder="Price ₹" required /><input className="input" name="stock" type="number" min="0" placeholder="Stock" required />
-      <select className="input" name="categoryId">{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><input className="input" name="imageUrl" placeholder="/images/product.svg" required />
-    </div><textarea className="input" name="description" placeholder="Description" minLength={10} required /><button className="btn">Add</button></form>
-    <div style={{ overflowX: "auto", marginTop: 24 }}><table><thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead><tbody>{products.filter((item) => !item.deletedAt).map((item) => <tr key={item.id}><td>{item.name}</td><td>{item.category.name}</td><td>₹{(item.pricePaise / 100).toFixed(2)}</td><td>{item.stock}</td><td style={{ display: "flex", gap: 6 }}><button className="btn secondary" onClick={() => edit(item)}>Edit</button><button className="btn danger" onClick={() => remove(item.id)}>Delete</button></td></tr>)}</tbody></table></div>
-  </>;
+  const [products, setProducts] = useState(initial); const [editing, setEditing] = useState<Product | null | undefined>(); const [deleting, setDeleting] = useState<Product | null>(null); const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [error, setError] = useState("");
+  function saved(product: Product) { setProducts((old) => old.some((item) => item.id === product.id) ? old.map((item) => item.id === product.id ? product : item) : [...old, product]); setMessage(editing ? "Product updated successfully." : "Product added successfully."); }
+  async function remove() { if (!deleting || busy) return; setBusy(true); setError(""); try { const response = await fetch(`/api/products/${deleting.id}`, { method: "DELETE" }); const data = await response.json(); if (!response.ok) throw new Error(data.error ?? "Could not delete product"); setProducts((old) => old.filter((item) => item.id !== deleting.id)); setMessage("Product removed from the storefront."); setDeleting(null); } catch (caught) { setError(caught instanceof Error ? caught.message : "Could not delete product"); } finally { setBusy(false); } }
+  return <><div className="page-heading"><div><p className="eyebrow">Catalogue</p><h1>Products</h1><p>Manage inventory, pricing and storefront imagery.</p></div><button className="btn" onClick={() => setEditing(null)}>Add Product</button></div>{message && <p className="success" role="status">{message}</p>}{error && <p className="error" role="alert">{error}</p>}<div className="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Inventory</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{products.filter((item) => !item.deletedAt).map((item) => { const stock = item.stock === 0 ? "Out of Stock" : item.stock <= 5 ? "Low Stock" : "In Stock"; return <tr key={item.id}><td><div className="product-cell"><ProductImage src={item.imageUrl} alt="" /><div><strong>{item.name}</strong><small>{item.slug}</small></div></div></td><td>{item.category.name}</td><td>₹{(item.pricePaise / 100).toFixed(2)}</td><td><span className={`status status-${stock.toLowerCase().replaceAll(" ", "-")}`}>{stock}</span><small className="stock-count">{item.stock} units</small></td><td><div className="row-actions"><button className="btn compact tertiary" onClick={() => setEditing(item)}>Edit</button><button className="btn compact danger" onClick={() => setDeleting(item)}>Delete</button></div></td></tr>; })}</tbody></table></div>{editing !== undefined && <ProductForm product={editing} categories={categories} onClose={() => setEditing(undefined)} onSaved={saved} />}{deleting && <WorkspaceConfirmationModal title={`Remove ${deleting.name}?`} confirmLabel="Remove Product" busyLabel="Removing…" destructive busy={busy} onCancel={() => setDeleting(null)} onConfirm={remove}><p>It will be hidden from the storefront. Historical order records remain unchanged.</p></WorkspaceConfirmationModal>}</>;
 }

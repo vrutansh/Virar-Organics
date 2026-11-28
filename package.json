@@ -17,6 +17,8 @@
     "db:sync-demo-users": "tsx prisma/sync-demo-users.ts",
     "db:status": "prisma migrate status",
     "db:verify-seed": "tsx prisma/verify-seed.ts"
+    ,"db:sync-product-images": "tsx prisma/sync-product-images.ts"
+    ,"db:reconcile-razorpay": "tsx prisma/reconcile-razorpay.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.0",
